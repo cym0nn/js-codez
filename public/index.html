@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JS Runner</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#030508;color:#e6f0ff;font:16px/1.5 system-ui,sans-serif}
+main{max-width:900px;margin:auto;padding:24px 14px;display:grid;gap:14px}
+h1{margin:0;color:#4da3ff;text-shadow:0 0 20px #1677ff88}
+input,textarea,button,pre{border:1px solid #1677ff;border-radius:10px;background:#070b12;color:inherit;font:14px ui-monospace,monospace;padding:12px;width:100%;box-shadow:0 0 14px #1677ff33}
+textarea{height:44vh;resize:vertical;tab-size:2}
+pre{margin:0;height:30vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.row{display:flex;gap:10px}
+button{cursor:pointer;font-weight:700}
+button:hover{background:#0d2a52}
+button:disabled{opacity:.4}
+:focus-visible{outline:2px solid #7cc0ff}
+.err{color:#ff7b8a}
+</style>
+<main>
+<h1>JS Runner</h1>
+<input id="key" type="password" placeholder="Access key" aria-label="Access key">
+<textarea id="code" spellcheck="false" aria-label="Code">// Send a request
+const r = await http.get('https://api.github.com/zen', { headers: { 'user-agent': 'js-runner' } });
+console.log(r.status, r.body);
+
+// Receive: send anything to this URL, then watch it arrive
+console.log('Send to:', inbox.url);
+await poll(async () => {
+  for (const msg of await inbox.receive()) console.log(msg);
+}, 3000);
+</textarea>
+<div class="row"><button id="run">Run</button><button id="stop" disabled>Stop</button><button id="clear">Clear</button></div>
+<pre id="out" role="log"></pre>
+</main>
+<script>
+const $ = i => document.getElementById(i);
+const id = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+let worker;
+function print(text, error) {
+  const line = Object.assign(document.createElement('div'), { textContent: text, className: error ? 'err' : '' });
+  $('out').append(line);
+  while ($('out').childElementCount > 300) $('out').firstChild.remove();
+  $('out').scrollTop = $('out').scrollHeight;
+}
+function stop() { worker?.terminate(); worker = null; $('run').disabled = false; $('stop').disabled = true; }
+$('run').onclick = () => {
+  stop(); $('run').disabled = true; $('stop').disabled = false;
+  worker = new Worker('/worker.js');
+  worker.onmessage = ({ data }) => { print(data.text, data.error); if (data.done) stop(); };
+  worker.postMessage({ code: $('code').value, key: $('key').value, id });
+};
+$('stop').onclick = () => { stop(); print('Stopped.'); };
+$('clear').onclick = () => $('out').replaceChildren();
+</script>
